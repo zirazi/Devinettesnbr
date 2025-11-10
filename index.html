@@ -1,0 +1,490 @@
+<!DOCTYPE html>
+<html lang="fr">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Devinette du Nombre</title>
+    <link
+      href="https://fonts.googleapis.com/css2?family=Comic+Neue&display=swap"
+      rel="stylesheet"
+    />
+    <style>
+      body {
+        font-family: "Comic Sans MS", "Comic Neue", cursive, sans-serif;
+        margin: 0;
+        padding: 20px;
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        min-height: 100vh;
+        color: #333;
+      }
+      .container {
+        max-width: 900px;
+        margin: auto;
+        background: white;
+        border-radius: 20px;
+        padding: 25px;
+        box-shadow: 0 10px 25px rgba(0, 0, 0, 0.3);
+      }
+      h1 {
+        text-align: center;
+        color: #764ba2;
+        font-size: 48px;
+        margin-bottom: 20px;
+      }
+      #scoreDisplay {
+        text-align: center;
+        font-size: 22px;
+        font-weight: bold;
+        margin-bottom: 15px;
+        color: #764ba2;
+      }
+      #clues {
+        background: #fff9e6;
+        border: 4px solid #ffd700;
+        border-radius: 15px;
+        padding: 20px;
+        margin-bottom: 20px;
+      }
+      .clue {
+        font-size: 22px;
+        line-height: 1.5;
+        margin-bottom: 10px;
+      }
+      .controls {
+        display: flex;
+        justify-content: center;
+        gap: 12px;
+        margin-bottom: 20px;
+        flex-wrap: wrap;
+      }
+      .controls button {
+        padding: 12px 20px;
+        font-size: 20px;
+        border: none;
+        border-radius: 12px;
+        font-family: inherit;
+        font-weight: bold;
+        cursor: pointer;
+        transition: transform 0.12s ease;
+      }
+      .controls button:hover {
+        transform: scale(1.05);
+      }
+      .cross-btn {
+        background: #f44336;
+        color: white;
+      }
+      .validate-btn {
+        background: #ff9800;
+        color: white;
+      }
+      .correction-btn {
+        background: #4caf50;
+        color: white;
+      }
+      .next-btn {
+        background: #2196f3;
+        color: white;
+      }
+      .controls button.active {
+        box-shadow: inset 0 0 5px #000;
+      }
+
+      #numbersGrid {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: center;
+        gap: 12px;
+      }
+      .number-card {
+        background: #fff7e6;
+        border: 4px solid #ff9800;
+        border-radius: 18px;
+        padding: 15px 25px;
+        font-size: 36px;
+        font-weight: 800;
+        cursor: pointer;
+        transition: transform 0.15s ease, box-shadow 0.15s ease;
+      }
+      .number-card:hover {
+        transform: translateY(-3px);
+        box-shadow: 0 6px 18px rgba(0, 0, 0, 0.2);
+      }
+      .number-card.crossed {
+        opacity: 0.5;
+        text-decoration: line-through;
+      }
+      .number-card.selected {
+        background: #4caf50;
+        color: white;
+      }
+      .number-card.correct {
+        background: #4caf50;
+        color: white;
+        border-color: #2e7d32;
+      }
+      .number-card.incorrect {
+        background: #f44336;
+        color: white;
+        border-color: #c62828;
+      }
+
+      #feedback {
+        text-align: center;
+        font-size: 22px;
+        font-weight: bold;
+        margin-top: 15px;
+      }
+      #feedback.success {
+        color: #2e7d32;
+      }
+      #feedback.error {
+        color: #c62828;
+      }
+
+      @media (max-width: 768px) {
+        h1 {
+          font-size: 36px;
+        }
+        .clue {
+          font-size: 18px;
+        }
+        .number-card {
+          font-size: 28px;
+          padding: 12px 18px;
+        }
+        .controls button {
+          font-size: 16px;
+          padding: 10px 12px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="container">
+      <h1>🎯 Devinette du Nombre 🎯</h1>
+      <div id="scoreDisplay">Score: 0 / 0</div>
+      <div id="clues"></div>
+
+      <div class="controls">
+        <button class="cross-btn active" id="crossMode">✖ Éliminer</button>
+        <button class="validate-btn" id="selectMode">✓ Valider</button>
+        <button class="correction-btn" id="correctionBtn">📝 Correction</button>
+        <button class="next-btn" id="nextBtn">➡️ Suivant</button>
+      </div>
+
+      <div id="numbersGrid"></div>
+      <div id="feedback"></div>
+    </div>
+
+    <script>
+      const exercises = [
+        {
+          numbers: [28, 37, 53, 84, 45, 97],
+          clues: [
+            "Il ne contient pas 5.",
+            "C'est un nombre pair.",
+            "Le chiffre des dizaines est plus grand que celui des unités.",
+          ],
+          answer: 84,
+        },
+        {
+          numbers: [434, 343, 403, 732, 376, 392],
+          clues: [
+            "Le chiffre des centaines est 3.",
+            "Le chiffre des unités est plus petit que 5.",
+            "Le chiffre des dizaines est plus grand que 5.",
+          ],
+          answer: 392,
+        },
+        {
+          numbers: [343, 358, 333, 344, 322, 326],
+          clues: [
+            "Je suis entre 328 et 356.",
+            "Je n'ai pas trois fois le même chiffre.",
+            "Le chiffre des dizaines est le même que celui des unités.",
+          ],
+          answer: 344,
+        },
+
+        {
+          numbers: [431, 123, 883, 286, 385, 352],
+          clues: [
+            "Je suis un nombre impair.",
+            "Si on additionne mon chiffre des unités avec mon chiffre des centaines, on obtient mon chiffre des dizaines.",
+            "Mon chiffre des centaines est 3.",
+          ],
+          answer: 385,
+        },
+
+        {
+          numbers: [217, 134, 246, 352, 431, 328],
+          clues: [
+            "Je suis un nombre pair.",
+            "Le chiffre des dizaines est impair.",
+            "Le chiffre des centaines est supérieur au chiffre des unités.",
+          ],
+          answer: 352,
+        },
+        {
+          numbers: [132, 123, 312, 231, 114, 321],
+          clues: [
+            "Je suis inférieur à 250.",
+            "Le chiffre des centaines est 1.",
+            "Le chiffre des unités est impair.",
+          ],
+          answer: 123,
+        },
+
+        {
+          numbers: [835, 583, 385, 358, 538, 853],
+          clues: [
+            "Je suis un nombre impair.",
+            "Le chiffre des centaines est 3.",
+            "Le chiffre des unités est 5.",
+          ],
+          answer: 385,
+        },
+
+        {
+          numbers: [312, 321, 213, 331, 132, 323],
+          clues: [
+            "Je suis supérieur à 300.",
+            "Je suis pair.",
+            "Le chiffre des dizaines est 1.",
+          ],
+          answer: 312,
+        },
+
+        {
+          numbers: [21, 51, 33, 66, 12, 15],
+          clues: [
+            "Je suis impair.",
+            "Je suis supérieur à 50.",
+            "La somme de mes chiffres est 6.",
+          ],
+          answer: 51,
+        },
+
+        {
+          numbers: [83, 59, 98, 97, 95, 57],
+          clues: [
+            "Je suis supérieur à 80.",
+            "Je suis impair.",
+            "Le chiffre des unités est 5.",
+          ],
+          answer: 95,
+        },
+
+        {
+          numbers: [467, 486, 648, 683, 846, 861],
+          clues: [
+            "Je suis pair.",
+            "Le chiffre des centaines est 6.",
+            "Le chiffre des dizaines est plus petit que celui des unités.",
+          ],
+          answer: 648,
+        },
+        {
+          numbers: [234, 252, 325, 356, 285, 252],
+          clues: [
+            "Je suis pair.",
+            "Le chiffre des dizaines est 5.",
+            "Le chiffre des centaines est 3.",
+          ],
+          answer: 356,
+        },
+
+        {
+          numbers: [399, 938, 299, 339, 133, 394],
+          clues: [
+            "Je suis supérieur à 300.",
+            "Je suis impair.",
+            "Mes deux derniers chiffres sont identiques.",
+          ],
+          answer: 399,
+        },
+
+        {
+          numbers: [84, 26, 97, 68, 87, 46],
+          clues: [
+            "Je suis pair.",
+            "Je suis supérieur à 80.",
+            "Le chiffre des dizaines est plus grand que celui des unités.",
+          ],
+          answer: 84,
+        },
+
+        {
+          numbers: [389, 583, 835, 388, 538, 386],
+          clues: [
+            "Le chiffre des dizaines est 8.",
+            "Le chiffre des centaines est 3.",
+            "Le chiffre des dizaines est plus petit que celui des unités.",
+          ],
+          answer: 389,
+        },
+        {
+          numbers: [63, 36, 86, 24, 42, 20],
+          clues: [
+            "Je suis pair.",
+            "Le chiffre des dizaines est plus grand que celui des unités.",
+            "Je suis supérieur à 50.",
+          ],
+          answer: 86,
+        },
+
+        {
+          numbers: [312, 132, 213, 234, 326, 123],
+          clues: [
+            "Je suis supérieur à 200.",
+            "Je suis pair.",
+            "Le chiffre des dizaines est 1.",
+          ],
+          answer: 312,
+        },
+
+        {
+          numbers: [51, 35, 83, 66, 12, 71],
+          clues: [
+            "Je suis impair.",
+            "Je suis supérieur à 50.",
+            "La somme de mes chiffres est 8.",
+          ],
+          answer: 71,
+        },
+      ];
+      // Mélange les exercices
+      let shuffledExercises = [...exercises].sort(() => Math.random() - 0.5);
+
+      let current = 0,
+        mode = "cross",
+        crossed = new Set(),
+        selected = null,
+        correctionShown = false;
+      let correctCount = 0,
+        totalAnswered = 0;
+
+      function loadExercise() {
+        const ex = shuffledExercises[current];
+        crossed.clear();
+        selected = null;
+        correctionShown = false;
+
+        const cluesDiv = document.getElementById("clues");
+        cluesDiv.innerHTML = "";
+        ex.clues.forEach((clue) => {
+          const div = document.createElement("div");
+          div.className = "clue";
+          div.textContent = "• " + clue;
+          cluesDiv.appendChild(div);
+        });
+
+        const grid = document.getElementById("numbersGrid");
+        grid.innerHTML = "";
+        ex.numbers.forEach((num) => {
+          const card = document.createElement("div");
+          card.className = "number-card";
+          card.textContent = num;
+          card.dataset.number = num;
+          card.onclick = () => handleClick(num);
+          grid.appendChild(card);
+        });
+
+        document.getElementById("correctionBtn").disabled = false;
+        document.getElementById("nextBtn").disabled = false; // Toujours activé
+        document.getElementById("feedback").textContent = "";
+        updateScoreDisplay();
+      }
+
+      function handleClick(num) {
+        if (correctionShown) return;
+        const card = document.querySelector(`[data-number='${num}']`);
+        if (mode === "cross") {
+          if (crossed.has(num)) {
+            crossed.delete(num);
+            card.classList.remove("crossed");
+          } else {
+            crossed.add(num);
+            card.classList.add("crossed");
+          }
+        } else {
+          document
+            .querySelectorAll(".number-card")
+            .forEach((c) => c.classList.remove("selected"));
+          selected = selected === num ? null : num;
+          if (selected !== null) card.classList.add("selected");
+        }
+      }
+
+      document.getElementById("crossMode").onclick = () => {
+        mode = "cross";
+        document.getElementById("crossMode").classList.add("active");
+        document.getElementById("selectMode").classList.remove("active");
+      };
+      document.getElementById("selectMode").onclick = () => {
+        mode = "select";
+        document.getElementById("selectMode").classList.add("active");
+        document.getElementById("crossMode").classList.remove("active");
+      };
+
+      document.getElementById("correctionBtn").onclick = () => {
+        if (correctionShown) return;
+        const ex = shuffledExercises[current];
+        const answer = ex.answer;
+
+        if (selected === null) {
+          showFeedback(
+            "Veuillez sélectionner une réponse avec le mode ✓",
+            "error"
+          );
+          return;
+        }
+
+        correctionShown = true;
+
+        document.querySelectorAll(".number-card").forEach((card) => {
+          const num = parseInt(card.dataset.number);
+          if (num === answer) card.classList.add("correct");
+          else if (num === selected) card.classList.add("incorrect");
+        });
+
+        totalAnswered++;
+        if (selected === answer) {
+          correctCount++;
+          showFeedback("🎉 Bravo ! C'est la bonne réponse !", "success");
+        } else
+          showFeedback(`❌ Oups ! La bonne réponse était ${answer}.`, "error");
+
+        document.getElementById("correctionBtn").disabled = true;
+        updateScoreDisplay();
+      };
+
+      document.getElementById("nextBtn").onclick = () => {
+        current++;
+        if (current >= shuffledExercises.length) {
+          alert(
+            "🎊 Activité terminée ! Score final: " +
+              correctCount +
+              "/" +
+              totalAnswered
+          );
+        } else loadExercise();
+      };
+
+      function showFeedback(msg, type) {
+        const fb = document.getElementById("feedback");
+        fb.textContent = msg;
+        fb.className = "feedback " + type;
+      }
+
+      function updateScoreDisplay() {
+        document.getElementById(
+          "scoreDisplay"
+        ).textContent = `Score: ${correctCount} / ${totalAnswered}`;
+      }
+
+      loadExercise();
+    </script>
+  </body>
+</html>
